@@ -1,0 +1,19 @@
+# Compiled binaries and debug artifacts
+*.exe
+*.dll
+*.pdb
+bin/
+obj/
+
+# IDE and OS files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+Thumbs.db
+Desktop.ini
+
+# Exported personal software lists
+软件清单_*.*
+一键安装软件_*.bat
