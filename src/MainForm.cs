@@ -107,6 +107,7 @@ namespace SoftList
 
         private bool _isPopulating;
         private bool _isScanning;
+        private float _dpiScale = 1.0F;
         private long _lastElapsedMs;
         private int _lastRawCount;
         private DateTime _lastScannedAt = DateTime.Now;
@@ -135,16 +136,32 @@ namespace SoftList
             InitializeComponents();
         }
 
+        private int S(int px)
+        {
+            return (int)Math.Round(px * _dpiScale);
+        }
+
         private void InitializeComponents()
         {
+            using (Graphics g = this.CreateGraphics())
+            {
+                _dpiScale = Math.Max(1.0F, g.DpiX / 96.0F);
+            }
+
+            Rectangle workArea = Screen.PrimaryScreen.WorkingArea;
+            int initW = Math.Min(S(1160), workArea.Width - 40);
+            int initH = Math.Min(S(720), workArea.Height - 40);
+            int minW = Math.Min(S(960), workArea.Width - 40);
+            int minH = Math.Min(S(560), workArea.Height - 40);
+
             Font baseFont = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
             this.Text = "换机软件清单助手 - SoftList";
             this.Font = baseFont;
-            this.Size = new Size(1120, 700);
-            this.MinimumSize = new Size(920, 560);
+            this.AutoScaleMode = AutoScaleMode.None;
+            this.Size = new Size(initW, initH);
+            this.MinimumSize = new Size(minW, minH);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = Color.FromArgb(241, 245, 249);
-            this.AutoScaleMode = AutoScaleMode.Dpi;
             _appIcon = CreateAppIcon();
             if (_appIcon != null)
             {
@@ -158,11 +175,18 @@ namespace SoftList
             Color textMuted = Color.FromArgb(100, 116, 139);
 
             // Top Banner Panel
-            Panel topPanel = new Panel();
+            TableLayoutPanel topPanel = new TableLayoutPanel();
             topPanel.Dock = DockStyle.Top;
-            topPanel.Height = 68;
+            topPanel.AutoSize = true;
+            topPanel.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            topPanel.ColumnCount = 2;
+            topPanel.RowCount = 1;
+            topPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            topPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            topPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             topPanel.BackColor = Color.White;
-            topPanel.Padding = new Padding(18, 10, 18, 10);
+            topPanel.Padding = new Padding(S(18), S(12), S(18), S(12));
+            topPanel.Margin = new Padding(0);
             topPanel.Paint += delegate(object s, PaintEventArgs e)
             {
                 using (Pen pen = new Pen(borderSlate, 1))
@@ -171,17 +195,12 @@ namespace SoftList
                 }
             };
 
-            TableLayoutPanel topLayout = new TableLayoutPanel();
-            topLayout.Dock = DockStyle.Fill;
-            topLayout.ColumnCount = 2;
-            topLayout.RowCount = 1;
-            topLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60F));
-            topLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40F));
-
             FlowLayoutPanel titleStack = new FlowLayoutPanel();
-            titleStack.Dock = DockStyle.Fill;
+            titleStack.AutoSize = true;
+            titleStack.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             titleStack.FlowDirection = FlowDirection.TopDown;
             titleStack.WrapContents = false;
+            titleStack.Dock = DockStyle.Fill;
             titleStack.Margin = new Padding(0);
 
             Label lblTitle = new Label();
@@ -189,20 +208,17 @@ namespace SoftList
             lblTitle.Font = new Font("Microsoft YaHei UI", 14.5F, FontStyle.Bold, GraphicsUnit.Point);
             lblTitle.ForeColor = textDark;
             lblTitle.AutoSize = true;
-            lblTitle.Margin = new Padding(0, 0, 0, 2);
+            lblTitle.Margin = new Padding(0, 0, 0, S(3));
 
             Label lblSub = new Label();
             lblSub.Text = "极速扫描本机软件，一键导出新电脑下载清单（离线单文件、零依赖）";
             lblSub.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
             lblSub.ForeColor = textMuted;
             lblSub.AutoSize = true;
-            lblSub.Margin = new Padding(1, 0, 0, 0);
+            lblSub.Margin = new Padding(S(1), 0, 0, 0);
 
             titleStack.Controls.Add(lblTitle);
             titleStack.Controls.Add(lblSub);
-
-            Panel statsHost = new Panel();
-            statsHost.Dock = DockStyle.Fill;
 
             _lblStats = new Label();
             _lblStats.Text = "正在扫描本机软件...";
@@ -210,25 +226,26 @@ namespace SoftList
             _lblStats.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
             _lblStats.ForeColor = Color.FromArgb(29, 78, 216);
             _lblStats.BackColor = Color.FromArgb(219, 234, 254);
-            _lblStats.Padding = new Padding(12, 6, 12, 6);
-            _lblStats.Anchor = AnchorStyles.Right | AnchorStyles.Top;
-            statsHost.Controls.Add(_lblStats);
-            statsHost.Resize += delegate(object s, EventArgs e)
-            {
-                _lblStats.Left = Math.Max(0, statsHost.ClientSize.Width - _lblStats.Width);
-                _lblStats.Top = Math.Max(0, (statsHost.ClientSize.Height - _lblStats.Height) / 2);
-            };
+            _lblStats.Padding = new Padding(S(12), S(6), S(12), S(6));
+            _lblStats.Margin = new Padding(S(14), 0, 0, 0);
+            _lblStats.Anchor = AnchorStyles.Right;
 
-            topLayout.Controls.Add(titleStack, 0, 0);
-            topLayout.Controls.Add(statsHost, 1, 0);
-            topPanel.Controls.Add(topLayout);
+            topPanel.Controls.Add(titleStack, 0, 0);
+            topPanel.Controls.Add(_lblStats, 1, 0);
 
             // Toolbar Panel
-            Panel toolbarPanel = new Panel();
+            TableLayoutPanel toolbarPanel = new TableLayoutPanel();
             toolbarPanel.Dock = DockStyle.Top;
-            toolbarPanel.Height = 50;
+            toolbarPanel.AutoSize = true;
+            toolbarPanel.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            toolbarPanel.ColumnCount = 2;
+            toolbarPanel.RowCount = 1;
+            toolbarPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            toolbarPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            toolbarPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             toolbarPanel.BackColor = Color.FromArgb(248, 250, 252);
-            toolbarPanel.Padding = new Padding(16, 8, 16, 8);
+            toolbarPanel.Padding = new Padding(S(16), S(8), S(16), S(8));
+            toolbarPanel.Margin = new Padding(0);
             toolbarPanel.Paint += delegate(object s, PaintEventArgs e)
             {
                 using (Pen pen = new Pen(borderSlate, 1))
@@ -238,15 +255,17 @@ namespace SoftList
             };
 
             FlowLayoutPanel leftTools = new FlowLayoutPanel();
-            leftTools.Dock = DockStyle.Left;
             leftTools.AutoSize = true;
-            leftTools.WrapContents = false;
+            leftTools.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            leftTools.WrapContents = true;
             leftTools.FlowDirection = FlowDirection.LeftToRight;
+            leftTools.Anchor = AnchorStyles.Left;
             leftTools.Margin = new Padding(0);
 
             _txtSearch = new TextBox();
-            _txtSearch.Width = 230;
-            _txtSearch.Margin = new Padding(0, 4, 2, 0);
+            _txtSearch.Width = S(220);
+            _txtSearch.Anchor = AnchorStyles.Left;
+            _txtSearch.Margin = new Padding(0, S(2), S(3), S(2));
             _txtSearch.TextChanged += delegate(object s, EventArgs e)
             {
                 _btnClearSearch.Visible = _txtSearch.Text.Length > 0;
@@ -255,13 +274,13 @@ namespace SoftList
 
             _btnClearSearch = new Button();
             _btnClearSearch.Text = "×";
-            _btnClearSearch.Width = 26;
-            _btnClearSearch.Height = 25;
+            _btnClearSearch.Size = new Size(S(26), S(26));
             _btnClearSearch.FlatStyle = FlatStyle.Flat;
             _btnClearSearch.FlatAppearance.BorderColor = borderSlate;
             _btnClearSearch.BackColor = Color.White;
             _btnClearSearch.ForeColor = textMuted;
-            _btnClearSearch.Margin = new Padding(0, 3, 10, 0);
+            _btnClearSearch.Anchor = AnchorStyles.Left;
+            _btnClearSearch.Margin = new Padding(0, S(2), S(10), S(2));
             _btnClearSearch.Visible = false;
             _btnClearSearch.Cursor = Cursors.Hand;
             _btnClearSearch.Click += delegate(object s, EventArgs e)
@@ -272,8 +291,9 @@ namespace SoftList
 
             _cmbSource = new ComboBox();
             _cmbSource.DropDownStyle = ComboBoxStyle.DropDownList;
-            _cmbSource.Width = 104;
-            _cmbSource.Margin = new Padding(0, 4, 12, 0);
+            _cmbSource.Width = S(110);
+            _cmbSource.Anchor = AnchorStyles.Left;
+            _cmbSource.Margin = new Padding(0, S(2), S(12), S(2));
             _cmbSource.Items.Add("全部来源");
             _cmbSource.Items.Add(SoftwareSource.Desktop);
             _cmbSource.Items.Add(SoftwareSource.Store);
@@ -288,7 +308,8 @@ namespace SoftList
             _chkShowSystem.Text = "显示系统组件/驱动/运行库";
             _chkShowSystem.AutoSize = true;
             _chkShowSystem.ForeColor = Color.FromArgb(51, 65, 85);
-            _chkShowSystem.Margin = new Padding(0, 6, 8, 0);
+            _chkShowSystem.Anchor = AnchorStyles.Left;
+            _chkShowSystem.Margin = new Padding(S(4), S(4), S(8), S(2));
             _chkShowSystem.CheckedChanged += delegate(object s, EventArgs e)
             {
                 ApplyFilterAndPopulate();
@@ -300,23 +321,24 @@ namespace SoftList
             leftTools.Controls.Add(_chkShowSystem);
 
             FlowLayoutPanel rightTools = new FlowLayoutPanel();
-            rightTools.Dock = DockStyle.Right;
             rightTools.AutoSize = true;
+            rightTools.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             rightTools.WrapContents = false;
             rightTools.FlowDirection = FlowDirection.LeftToRight;
-            rightTools.Margin = new Padding(0);
+            rightTools.Anchor = AnchorStyles.Right;
+            rightTools.Margin = new Padding(S(10), 0, 0, 0);
 
-            _btnRefresh = CreateSecondaryButton("刷新扫描", 78);
+            _btnRefresh = CreateSecondaryButton("刷新扫描");
             _btnRefresh.Click += delegate(object s, EventArgs e) { StartAsyncScan(); };
 
-            _btnScanPortable = CreateSecondaryButton("+ 扫描绿色软件", 112);
+            _btnScanPortable = CreateSecondaryButton("+ 扫描绿色软件");
             _btnScanPortable.Click += OnScanPortableClick;
 
-            _btnSelectAll = CreateSecondaryButton("全选", 56);
+            _btnSelectAll = CreateSecondaryButton("全选");
             _btnSelectAll.Click += OnSelectAllClick;
 
-            _btnInvertSelect = CreateSecondaryButton("反选", 56);
-            _btnInvertSelect.Margin = new Padding(0, 2, 0, 0);
+            _btnInvertSelect = CreateSecondaryButton("反选");
+            _btnInvertSelect.Margin = new Padding(0, S(2), 0, S(2));
             _btnInvertSelect.Click += OnInvertSelectClick;
 
             rightTools.Controls.Add(_btnRefresh);
@@ -324,15 +346,22 @@ namespace SoftList
             rightTools.Controls.Add(_btnSelectAll);
             rightTools.Controls.Add(_btnInvertSelect);
 
-            toolbarPanel.Controls.Add(rightTools);
-            toolbarPanel.Controls.Add(leftTools);
+            toolbarPanel.Controls.Add(leftTools, 0, 0);
+            toolbarPanel.Controls.Add(rightTools, 1, 0);
 
             // Bottom Export Bar
-            Panel bottomPanel = new Panel();
+            TableLayoutPanel bottomPanel = new TableLayoutPanel();
             bottomPanel.Dock = DockStyle.Bottom;
-            bottomPanel.Height = 62;
+            bottomPanel.AutoSize = true;
+            bottomPanel.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            bottomPanel.ColumnCount = 2;
+            bottomPanel.RowCount = 1;
+            bottomPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            bottomPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            bottomPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             bottomPanel.BackColor = Color.White;
-            bottomPanel.Padding = new Padding(16, 12, 16, 12);
+            bottomPanel.Padding = new Padding(S(16), S(10), S(16), S(10));
+            bottomPanel.Margin = new Padding(0);
             bottomPanel.Paint += delegate(object s, PaintEventArgs e)
             {
                 using (Pen pen = new Pen(borderSlate, 1))
@@ -342,52 +371,53 @@ namespace SoftList
             };
 
             _lblSelected = new Label();
-            _lblSelected.Dock = DockStyle.Left;
-            _lblSelected.AutoSize = false;
-            _lblSelected.Width = 280;
-            _lblSelected.TextAlign = ContentAlignment.MiddleLeft;
+            _lblSelected.AutoSize = true;
+            _lblSelected.Anchor = AnchorStyles.Left;
+            _lblSelected.Margin = new Padding(0, 0, S(12), 0);
             _lblSelected.ForeColor = Color.FromArgb(51, 65, 85);
             _lblSelected.Text = "已勾选 0 款软件";
 
             FlowLayoutPanel exportFlow = new FlowLayoutPanel();
-            exportFlow.Dock = DockStyle.Right;
             exportFlow.AutoSize = true;
+            exportFlow.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             exportFlow.WrapContents = false;
-            exportFlow.FlowDirection = FlowDirection.RightToLeft;
+            exportFlow.FlowDirection = FlowDirection.LeftToRight;
+            exportFlow.Anchor = AnchorStyles.Right;
             exportFlow.Margin = new Padding(0);
 
-            _btnExportBat = CreateExportButton("Winget脚本 (.bat)", 128, false);
-            _btnExportBat.Click += delegate(object s, EventArgs e) { ExportWithDialog("bat"); };
-
-            _btnExportTxt = CreateExportButton("纯文本 (.txt)", 98, false);
-            _btnExportTxt.Click += delegate(object s, EventArgs e) { ExportWithDialog("txt"); };
-
-            _btnExportCsv = CreateExportButton("Excel (.csv)", 96, false);
-            _btnExportCsv.Click += delegate(object s, EventArgs e) { ExportWithDialog("csv"); };
-
-            _btnExportMd = CreateExportButton("Markdown (.md)", 114, false);
-            _btnExportMd.Click += delegate(object s, EventArgs e) { ExportWithDialog("md"); };
-
-            _btnExportHtml = CreateExportButton("导出网页清单 (.html) ★推荐", 196, true);
+            _btnExportHtml = CreateExportButton("导出网页清单 (.html) ★推荐", true);
             _btnExportHtml.BackColor = brandBlue;
             _btnExportHtml.ForeColor = Color.White;
             _btnExportHtml.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
+            _btnExportHtml.Margin = new Padding(0, S(1), S(6), S(1));
             _btnExportHtml.Click += delegate(object s, EventArgs e) { ExportWithDialog("html"); };
 
-            // RightToLeft order: rightmost added first
-            exportFlow.Controls.Add(_btnExportBat);
-            exportFlow.Controls.Add(_btnExportTxt);
-            exportFlow.Controls.Add(_btnExportCsv);
-            exportFlow.Controls.Add(_btnExportMd);
-            exportFlow.Controls.Add(_btnExportHtml);
+            _btnExportMd = CreateExportButton("Markdown (.md)", false);
+            _btnExportMd.Click += delegate(object s, EventArgs e) { ExportWithDialog("md"); };
 
-            bottomPanel.Controls.Add(exportFlow);
-            bottomPanel.Controls.Add(_lblSelected);
+            _btnExportCsv = CreateExportButton("Excel (.csv)", false);
+            _btnExportCsv.Click += delegate(object s, EventArgs e) { ExportWithDialog("csv"); };
+
+            _btnExportTxt = CreateExportButton("纯文本 (.txt)", false);
+            _btnExportTxt.Click += delegate(object s, EventArgs e) { ExportWithDialog("txt"); };
+
+            _btnExportBat = CreateExportButton("Winget脚本 (.bat)", false);
+            _btnExportBat.Margin = new Padding(0, S(1), 0, S(1));
+            _btnExportBat.Click += delegate(object s, EventArgs e) { ExportWithDialog("bat"); };
+
+            exportFlow.Controls.Add(_btnExportHtml);
+            exportFlow.Controls.Add(_btnExportMd);
+            exportFlow.Controls.Add(_btnExportCsv);
+            exportFlow.Controls.Add(_btnExportTxt);
+            exportFlow.Controls.Add(_btnExportBat);
+
+            bottomPanel.Controls.Add(_lblSelected, 0, 0);
+            bottomPanel.Controls.Add(exportFlow, 1, 0);
 
             // ListView Container
             Panel listContainer = new Panel();
             listContainer.Dock = DockStyle.Fill;
-            listContainer.Padding = new Padding(14, 12, 14, 12);
+            listContainer.Padding = new Padding(S(14), S(10), S(14), S(10));
             listContainer.BackColor = Color.FromArgb(241, 245, 249);
 
             _listView = new BufferedListView();
@@ -402,13 +432,13 @@ namespace SoftList
             _listView.ForeColor = textDark;
             _listView.ListViewItemSorter = _sorter;
 
-            _listView.Columns.Add(_columnBaseTitles[0] + " ▲", 280, HorizontalAlignment.Left);
-            _listView.Columns.Add(_columnBaseTitles[1], 105, HorizontalAlignment.Left);
-            _listView.Columns.Add(_columnBaseTitles[2], 180, HorizontalAlignment.Left);
-            _listView.Columns.Add(_columnBaseTitles[3], 82, HorizontalAlignment.Center);
-            _listView.Columns.Add(_columnBaseTitles[4], 88, HorizontalAlignment.Right);
-            _listView.Columns.Add(_columnBaseTitles[5], 98, HorizontalAlignment.Center);
-            _listView.Columns.Add(_columnBaseTitles[6], 220, HorizontalAlignment.Left);
+            _listView.Columns.Add(_columnBaseTitles[0] + " ▲", S(280), HorizontalAlignment.Left);
+            _listView.Columns.Add(_columnBaseTitles[1], S(105), HorizontalAlignment.Left);
+            _listView.Columns.Add(_columnBaseTitles[2], S(180), HorizontalAlignment.Left);
+            _listView.Columns.Add(_columnBaseTitles[3], S(84), HorizontalAlignment.Center);
+            _listView.Columns.Add(_columnBaseTitles[4], S(88), HorizontalAlignment.Right);
+            _listView.Columns.Add(_columnBaseTitles[5], S(100), HorizontalAlignment.Center);
+            _listView.Columns.Add(_columnBaseTitles[6], S(220), HorizontalAlignment.Left);
 
             _listView.ItemChecked += OnListViewItemChecked;
             _listView.ColumnClick += OnListViewColumnClick;
@@ -438,37 +468,41 @@ namespace SoftList
 
             this.Shown += delegate(object s, EventArgs e)
             {
-                _lblStats.Left = Math.Max(0, statsHost.ClientSize.Width - _lblStats.Width);
-                _lblStats.Top = Math.Max(0, (statsHost.ClientSize.Height - _lblStats.Height) / 2);
                 StartAsyncScan();
             };
         }
 
-        private Button CreateSecondaryButton(string text, int width)
+        private Button CreateSecondaryButton(string text)
         {
             Button btn = new Button();
             btn.Text = text;
-            btn.Width = width;
-            btn.Height = 28;
+            btn.AutoSize = true;
+            btn.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btn.Padding = new Padding(S(8), S(3), S(8), S(3));
+            btn.MinimumSize = new Size(S(54), S(30));
+            btn.Anchor = AnchorStyles.Left;
             btn.FlatStyle = FlatStyle.Flat;
             btn.FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
             btn.FlatAppearance.MouseOverBackColor = Color.FromArgb(226, 232, 240);
             btn.BackColor = Color.White;
             btn.ForeColor = Color.FromArgb(30, 41, 59);
             btn.Cursor = Cursors.Hand;
-            btn.Margin = new Padding(0, 2, 6, 0);
+            btn.Margin = new Padding(0, S(2), S(6), S(2));
             return btn;
         }
 
-        private Button CreateExportButton(string text, int width, bool primary)
+        private Button CreateExportButton(string text, bool primary)
         {
             Button btn = new Button();
             btn.Text = text;
-            btn.Width = width;
-            btn.Height = 36;
+            btn.AutoSize = true;
+            btn.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btn.Padding = new Padding(S(10), S(5), S(10), S(5));
+            btn.MinimumSize = new Size(S(88), S(36));
+            btn.Anchor = AnchorStyles.Left;
             btn.FlatStyle = FlatStyle.Flat;
             btn.Cursor = Cursors.Hand;
-            btn.Margin = new Padding(6, 1, 0, 0);
+            btn.Margin = new Padding(0, S(1), S(6), S(1));
             if (primary)
             {
                 btn.FlatAppearance.BorderSize = 0;
@@ -535,7 +569,6 @@ namespace SoftList
             _isScanning = true;
             _btnRefresh.Enabled = false;
             _lblStats.Text = "正在极速扫描...";
-            AlignStatsLabel();
 
             ThreadPool.QueueUserWorkItem(delegate(object state)
             {
@@ -792,16 +825,6 @@ namespace SoftList
                 }
             }
             _lblStats.Text = string.Format("常用软件 {0} 款  ·  总扫描 {1} 项  ·  耗时 {2} ms", userCount, _lastRawCount, _lastElapsedMs);
-            AlignStatsLabel();
-        }
-
-        private void AlignStatsLabel()
-        {
-            if (_lblStats.Parent != null)
-            {
-                _lblStats.Left = Math.Max(0, _lblStats.Parent.ClientSize.Width - _lblStats.Width);
-                _lblStats.Top = Math.Max(0, (_lblStats.Parent.ClientSize.Height - _lblStats.Height) / 2);
-            }
         }
 
         private void UpdateSelectedCountLabel()
